@@ -97,9 +97,9 @@ window.PORTFOLIO = {
       title: "RAGnarok — RAG 기반 게임 기획서 구체화 도우미",
       project: "ragnarok",
       lines: [
-        { k: "문제", v: "서비스에서는 상호작용·이벤트 처리가 핵심" },
-        { k: "판단", v: "Gradio로 빠르게 만든 뒤 React + FastAPI로 전환 (UI/프론트 담당)" },
-        { k: "결과", v: "비교 모드·수정안 승인·거절 안내 화면을 연결해 2026-11-30 팀 발표에서 시연" },
+        { k: "문제", v: "Gradio로는 비교·승인처럼 여러 단계로 이어지는 상호작용을 자유롭게 구성하기 어려움" },
+        { k: "판단", v: "프론트를 React로 옮기고 FastAPI 백엔드와 연결 (UI/프론트 담당)" },
+        { k: "결과", v: "팀원이 만든 비교·수정안 승인·거절 안내 기능을 화면에 연결해 2026-11-30 팀 발표에서 시연" },
       ],
     },
   ],
@@ -134,12 +134,12 @@ window.PORTFOLIO = {
         { k: "상황", v: "Open-Meteo 지오코딩(지명→좌표) + 기온 API를 연결한 에이전트. \"부산과 제주 중 어디가 더 따뜻해?\"에 답은 그럴듯했지만 로그상 부산이 영하 6도, 좌표는 충청권" },
         { k: "1차 시도 (실패)", v: "results[0]만 쓰는 게 원인이라 보고 후보 수를 늘려 인구 최댓값으로 선택 → 효과 없음" },
         { k: "원인 추적", v: "후보를 직접 출력해 보니 한국어 결과엔 인구 정보가 전부 비어 있었고, \"부산\" 검색 결과에 부산광역시는 없고 같은 이름의 작은 마을들만 있었음 → 문제는 고르는 규칙이 아니라 검색어 자체" },
-        { k: "2차 시도", v: "도구 설명에 \"행정구역 이름으로 검색\" 명시 → 호출 6회→4회로 줄고 정확도 개선, 하지만 모델이 항상 따르진 않음" },
+        { k: "2차 시도", v: "도구 설명에 \"행정구역 이름으로 검색\" 명시 → 호출 6회→4회로 줄고 일부 개선, 하지만 모델이 항상 따르진 않음" },
         {
           k: "해결",
           items: [
             "코드에서 \"○○광역시 → ○○시 → 원래 이름\" 순으로 재검색",
-            "실패 시 에러 대신 {\"error\": ...}를 돌려줘 모델이 스스로 재시도 (제주→제주시)",
+            "실패 시 예외를 던지지 않고 {\"error\": ...} JSON을 반환해, 모델이 읽고 스스로 재시도 (제주 → 제주시)",
           ],
         },
         { k: "배운 점", v: "모델은 도구가 준 값을 의심하지 않음 → 도구의 정확도가 곧 에이전트의 정확도. 답이 맞아 보여도 중간 로그로 확인" },
@@ -152,7 +152,9 @@ window.PORTFOLIO = {
       sections: [
         { k: "주제", v: "RAG 기반 게임 기획서 구체화 도우미 (팀 미니 프로젝트, 2026-11)" },
         { k: "역할", v: "UI/프론트 — 팀원이 만든 백엔드 기능을 화면에 연결하고, 사용자가 결과를 이해하기 쉽게 보여주는 부분 담당" },
-        { k: "전환 판단", v: "Gradio로 빠르게 만들었지만, 상호작용·이벤트 처리가 핵심이라 판단해 React + FastAPI로 전환" },
+        { k: "문제", v: "Gradio로는 비교·승인처럼 여러 단계로 이어지는 상호작용을 자유롭게 구성하기 어려움" },
+        { k: "전환", v: "프론트를 React로 옮기고 FastAPI 백엔드와 연결 (UI/프론트 담당)" },
+        { k: "결과", v: "팀원이 만든 비교·수정안 승인·거절 안내 기능을 화면에 연결해 2026-11-30 팀 발표에서 시연" },
       ],
       // 시연 스크린샷: 팝업에서 이미지 + 아래 설명, 누르면 크게 보기
       gallery: [
@@ -190,20 +192,21 @@ window.PORTFOLIO = {
     main: [
       { id: "python", name: "Python", icon: "python" },
       { id: "gradio", name: "Gradio", icon: "gradio" },
-      { id: "pytorch", name: "PyTorch", icon: "pytorch" },
+      // Simple Icons에 ChromaDB 로고가 없어 텍스트 카드
+      { id: "chromadb", name: "ChromaDB", icon: null },
       { id: "claudecode", name: "Claude Code", icon: "claude" },
       // 최신 Simple Icons에서 OpenAI 로고가 빠져 있어, 로고가 남아 있는 11.0.0 버전 파일을 쓴다
       { id: "codex", name: "Codex", iconUrl: "https://cdn.jsdelivr.net/npm/simple-icons@11.0.0/icons/openai.svg" },
     ],
-    learning: ["scikit-learn", "ChromaDB", "NumPy", "pandas"],
-    // 활용: 도구별로 어디에 썼는지 (아이콘 아래 2열 작은 목록)
+    learning: ["scikit-learn", "PyTorch", "NumPy", "pandas"],
+    // 활용: 도구별로 어디에 썼는지 (아이콘 아래 2열 작은 목록). 순서: 메인 → Learning
     usage: [
       { k: "Python", v: "수업 실습 전반 (RAG 챗봇, Tool Calling 에이전트)" },
       { k: "Gradio", v: "RAG 챗봇 UI, RAGnarok 초기 UI" },
-      { k: "PyTorch", v: "딥러닝 수업 실습" },
+      { k: "ChromaDB", v: "RAG 챗봇 벡터 검색" },
       { k: "Claude Code · Codex", v: "이 포트폴리오 사이트 개발, 코드 리뷰·디버깅 보조" },
       { k: "scikit-learn", v: "머신러닝 수업 실습 (분류 모델, 평가 지표)" },
-      { k: "ChromaDB", v: "RAG 챗봇 벡터 검색" },
+      { k: "PyTorch", v: "딥러닝 수업 실습" },
       { k: "NumPy · pandas", v: "RAG 실험 결과 정리, 지연 시간 평균 계산" },
     ],
   },
@@ -215,7 +218,7 @@ window.PORTFOLIO = {
     items: [
       { title: "RAG 사내 챗봇 튜닝", desc: "청크 크기·Top-K·하이브리드 검색을 바꿔 가며 실험하고, pandas로 결과를 정리해 품질과 응답 속도 사이에서 기본 설정 선택" },
       { title: "Tool Calling 날씨 에이전트", desc: "같은 이름의 다른 지역 때문에 엉뚱한 좌표가 잡히는 문제를 로그로 추적하고, 단계적 재검색 코드로 해결" },
-      { title: "팀 프로젝트 RAGnarok", desc: "UI/프론트 담당. Gradio로 시작했다가 상호작용·이벤트 처리가 핵심이라 판단해 React + FastAPI로 전환" },
+      { title: "팀 프로젝트 RAGnarok", desc: "UI/프론트 담당. Gradio로 시작했다가 상호작용이 핵심이라 판단해 프론트를 React로 전환 (백엔드는 팀원)" },
       { title: "NVIDIA NCA-GenL 자격 취득", desc: "2026.11, NVIDIA AI Day" },
     ],
   },
