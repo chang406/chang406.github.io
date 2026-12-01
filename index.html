@@ -3,61 +3,63 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>이은창 포트폴리오 | Portfolio Breaker</title>
-  <meta name="description" content="이은창 — AI Agent · Applied AI Engineer. 블럭 깨기를 하며 이력서를 조립하는 포트폴리오">
+  <title>이은창 포트폴리오 | 지원자 파헤치기</title>
+  <meta name="description" content="이은창 — AI Agent · Applied AI Engineer. 보스전 블럭 깨기로 지원자의 핵심 경험을 하나씩 해금하는 포트폴리오">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">PORTFOLIO<span>BREAKER</span></div>
+    <div class="brand">지원자<span>파헤치기</span></div>
     <div class="hud" aria-live="polite">
-      <span class="hud-item"><span id="hud-round">R1/3</span> <span id="hud-round-name" class="dim"></span></span>
-      <span class="hud-item">파츠 <span id="hud-parts">0/17</span></span>
+      <span class="hud-item">PHASE <span id="hud-phase">1/5</span></span>
       <span class="hud-item lives" id="hud-lives" aria-label="남은 목숨"></span>
     </div>
     <div class="actions">
-      <button type="button" class="px-btn" id="btn-skip">이번 라운드 건너뛰기</button>
-      <button type="button" class="px-btn primary" id="btn-full" aria-pressed="false">이력서 바로 보기</button>
+      <button type="button" class="px-btn" id="btn-skip">이번 페이즈 건너뛰기</button>
+      <button type="button" class="px-btn primary" id="btn-full" aria-pressed="false">30초 요약 보기</button>
       <button type="button" class="px-btn ghost" id="btn-reset" title="처음부터 다시">리셋</button>
     </div>
   </header>
 
   <main class="stage">
-    <section class="game-wrap" aria-label="블럭 깨기 게임">
-      <p id="mini-profile" class="mini-profile"></p>
+    <section class="game-col" aria-label="보스전">
+      <!-- 보스 프로필: 처음부터 공개 -->
+      <div class="boss-card" id="boss-card"></div>
+
       <div class="screen">
-        <canvas id="game" aria-label="블럭 깨기 게임 화면. 마우스, 방향키, 터치로 패들을 움직입니다."></canvas>
+        <canvas id="game" aria-label="보스전 블럭 깨기 화면. 마우스, 방향키, 터치로 패들을 움직입니다."></canvas>
         <div id="game-msg" class="game-msg" hidden></div>
-        <div id="toast" class="toast" role="status"></div>
       </div>
-      <p class="controls"><span class="only-desk">조작: 마우스 · ←→ · 터치 드래그 / 발사: SPACE · 클릭</span><span class="only-mobile">드래그 · 탭</span></p>
+      <p class="controls"><span class="only-desk">조작: 마우스 · ←→ / 발사: SPACE · 클릭</span><span class="only-mobile">드래그 · 탭</span></p>
     </section>
 
-    <aside class="resume-wrap" aria-label="조립 중인 이력서">
-      <div class="paper-title">RESUME.doc <span id="paper-status">조립 중…</span></div>
+    <!-- 해금한 내용이 쌓이는 이력서 (기본 접힘) -->
+    <details class="resume-wrap" id="resume-panel">
+      <summary class="paper-title">
+        <span>RESUME.doc</span>
+        <span class="paper-count" id="paper-count">해금 0/5</span>
+      </summary>
       <div id="resume"></div>
-      <p class="paper-hint">채워진 칸을 누르면 자세히 볼 수 있어요</p>
-    </aside>
+    </details>
   </main>
 
-  <!-- 이력서 바로 보기: 게임 없이 모든 정보 -->
-  <section id="full-view" class="full-view" hidden aria-label="전체 포트폴리오">
-    <div class="full-inner">
-      <p id="full-banner" class="full-banner" hidden>★ ALL CLEAR — 완성된 포트폴리오 ★</p>
-      <div id="full-resume"></div>
-    </div>
+  <!-- 30초 요약 보기: 게임 없이 모든 정보 -->
+  <section id="full-view" class="full-view" hidden aria-label="30초 요약">
+    <div class="full-inner" id="full-inner"></div>
   </section>
 
-  <!-- 상세 카드 팝업 -->
+  <!-- 해금 카드 / 상세 카드 -->
   <div id="modal" class="modal" hidden>
     <div class="window" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="window-bar">
         <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
         <span id="modal-title" class="window-title"></span>
-        <button type="button" id="modal-close" class="window-close" aria-label="닫기">×</button>
       </div>
       <div id="modal-body" class="window-body"></div>
+      <div class="window-foot">
+        <button type="button" id="modal-close" class="px-btn primary"></button>
+      </div>
     </div>
   </div>
 
