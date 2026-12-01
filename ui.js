@@ -386,6 +386,7 @@
           <h1 class="sum-name">${esc(pr.name)}</h1>
           <p class="sum-role">${esc(pr.role)}</p>
           <p class="sum-sum">${esc(pr.summary)}</p>
+          ${pr.scope ? `<p class="sum-scope">${esc(pr.scope)}</p>` : ""}
           <ul class="sum-contact">${P.contact.map((c) => `<li><span class="k">${esc(c.label)}</span><a href="${esc(c.href)}"${linkAttrs(c.href)}>${esc(c.text)}</a></li>`).join("")}</ul>
         </div>
       </header>`;
@@ -404,6 +405,9 @@
         </div>`;
     });
     h += `</div>`;
+    if (P.next?.length) {
+      h += `<section class="next" aria-label="NEXT"><h2 class="next-title">NEXT</h2><ul class="next-list">${P.next.map((t) => `<li>${fillText(t)}</li>`).join("")}</ul></section>`;
+    }
     if (P.bonus) {
       h += bonusOpen()
         ? `<div class="bonus-card open">${bonusHtml()}</div>`

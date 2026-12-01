@@ -32,6 +32,8 @@ window.PORTFOLIO = {
     name: "이은창",
     role: "AI Agent · Applied AI Engineer 지망",
     summary: "NVIDIA AI Campus 교육생 · RAG·에이전트 구현과 실패 원인 분석을 공부하는 중",
+    // 포트폴리오 화면 한 줄 소개 아래 작은 회색 글씨 (범위 안내)
+    scope: "이 포트폴리오는 NVIDIA AI Campus 과정에서 한 작업을 중심으로 정리했습니다.",
   },
 
   // 전화번호는 넣지 않는다.
@@ -222,6 +224,16 @@ window.PORTFOLIO = {
       { title: "NVIDIA NCA-GenL 자격 취득", desc: "2026.11, NVIDIA AI Day" },
     ],
   },
+
+  // ---------- NEXT: 앞으로 할 것 (포트폴리오 맨 아래, 눈에 덜 띄게 한 줄씩) ----------
+  next: [
+    "RAG 사내 챗봇 — 자체 평가셋으로 재검증, Hugging Face Spaces 배포",
+    "게임 도메인 RAG — 패치노트·가이드 문서 Q&A 봇",
+    "AI Agent 모듈 — LangGraph로 멀티스텝 에이전트 구현·평가 (2026.12~)",
+    "FastAPI·Docker로 직접 서빙해 보기",
+    "캡스톤 팀 프로젝트 — 이미지 인식 시스템 (2027.02~)",
+    "NVIDIA NCA-AMAD 응시 예정 (2027.04)",
+  ],
 
   // ---------- 보스전 클리어 보상: 보너스 카드 ----------
   // 5라운드를 모두 직접 깨야 열린다 (건너뛰기를 한 번이라도 쓰면 잠김)
