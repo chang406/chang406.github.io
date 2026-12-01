@@ -24,6 +24,7 @@
   P.projects.forEach((p) => parts.push({ id: "project-" + p.id, round: 3, label: p.title, data: p }));
   const partById = Object.fromEntries(parts.map((p) => [p.id, p]));
   const ROUNDS = 3;
+  const HINT = (what) => `<span class="hint"><span class="only-desk"><b>SPACE</b> · 클릭으로 ${what}</span><span class="only-mobile"><b>탭</b>해서 ${what}</span></span>`;
   const ROUND_NAMES = { 1: "Contact · Tech Stack", 2: "NVIDIA AI Campus", 3: "Projects" };
 
   // ---------- 저장 ----------
@@ -81,7 +82,7 @@
       `<span class="k">Learning</span><span class="tags">${P.stack.learning.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</span>`,
       `${bar(18)}${bar(16)}${bar(16)}${bar(16)}`);
 
-    h += `<h3 class="r-sec">${esc(P.campus.title.toUpperCase())}${anyCampus ? ` <small>${esc(P.campus.period)}</small>` : ""}</h3><div class="r-campus">`;
+    h += `<h3 class="r-sec">${esc(P.campus.title.toUpperCase())}${anyCampus ? ` <small class="nowrap">${esc(P.campus.period)}</small>` : ""}</h3><div class="r-campus">`;
     for (const c of P.campus.items) {
       const inner = full
         ? `<span class="t">${esc(c.title)}</span><span class="d">${esc(c.desc)}</span>`
@@ -121,7 +122,7 @@
       return `<p class="dt-k">Learning — 공부 중인 기술</p><p class="tags">${P.stack.learning.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</p>`;
     }
     if (id.startsWith("campus-")) {
-      return `<p class="dt-k">${esc(P.campus.title)} · ${esc(P.campus.period)}</p><p class="dt-title">${esc(d.title)}</p><p>${esc(d.desc)}</p>`;
+      return `<p class="dt-k">${esc(P.campus.title)} · <span class="nowrap">${esc(P.campus.period)}</span></p><p class="dt-title">${esc(d.title)}</p><p>${esc(d.desc)}</p>`;
     }
     if (id.startsWith("project-")) {
       const more = d.href ? `<a href="${esc(d.href)}">자세히 →</a>` : `<span class="dt-note">상세 페이지 준비 중</span>`;
@@ -196,6 +197,11 @@
     toastTimer = setTimeout(() => toast.classList.remove("show"), 1800);
   }
 
+  function hideToast() {
+    clearTimeout(toastTimer);
+    toast.classList.remove("show");
+  }
+
   // ---------- 파츠 획득 ----------
   let sinceBlocks = 0, sinceTime = 0;
   const remainingInRound = (r) => parts.filter((p) => p.round === r && !has(p.id));
@@ -229,6 +235,7 @@
   }
 
   function finish() {
+    hideToast();
     state.done = true;
     save();
     renderPanel();
@@ -253,13 +260,13 @@
       if (n) showToast(`라운드 보너스: 파츠 ${n}개 자동 획득`);
       if (r >= ROUNDS) return finish();
       game.halt(
-        `<b class="big">ROUND ${r} CLEAR</b><span>다음: ${esc(ROUND_NAMES[r + 1])}</span><span class="hint"><b>SPACE</b> · 클릭 · 탭으로 계속</span>`,
+        `<b class="big">ROUND ${r} CLEAR</b><span>다음: ${esc(ROUND_NAMES[r + 1])}</span>${HINT("계속")}`,
         () => advanceRound()
       );
     },
     onLivesOut() {
       game.halt(
-        `<b class="big">GAME OVER</b><span>모은 파츠는 그대로예요</span><span class="hint"><b>SPACE</b> · 클릭 · 탭으로 라운드 다시</span>`,
+        `<b class="big">GAME OVER</b><span>모은 파츠는 그대로예요</span>${HINT("라운드 다시")}`,
         () => game.loadRound(state.round)
       );
     },
@@ -305,13 +312,14 @@
     if (fullView.hidden) return;
     fullView.hidden = true;
     document.body.classList.remove("full-open");
-    btnFull.textContent = "전체 보기";
+    btnFull.textContent = "이력서 바로 보기";
     btnFull.setAttribute("aria-pressed", "false");
     game.setPaused(false);
   }
   btnFull.addEventListener("click", () => (fullView.hidden ? openFull(false) : closeFull()));
 
   // ---------- 시작 ----------
+  $("#mini-profile").innerHTML = `<b>${esc(P.profile.name)}</b> · ${esc(P.profile.role)}`;
   renderPanel();
   if (state.done) {
     game.loadRound(ROUNDS);

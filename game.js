@@ -82,7 +82,7 @@
       this.mode = "ready";
       this.ball = { x: 0, y: 0, vx: 0, vy: 0 };
       this.stickBall();
-      this.showMsg("<b>SPACE</b> · 클릭 · 탭으로 발사");
+      this.showMsg('<span class="only-desk"><b>SPACE</b> · 클릭으로 발사</span><span class="only-mobile"><b>탭</b>해서 발사</span>');
     }
 
     stickBall() {
