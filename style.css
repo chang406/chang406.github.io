@@ -375,8 +375,47 @@ body.full-open .stage { display: none; }
 .sum-role { font-size: 18px; font-weight: 700; color: var(--accent-ink); }
 .sum-sum { font-size: 16px; color: var(--paper-dim); }
 .sum-contact { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 18px; }
-.sum-cta { margin-top: 12px; font-size: 15px; color: var(--paper-dim); }
-.sum-cta .link-btn { font-size: 15px; }
+/* 보스전 강조 배너 (포트폴리오 프로필 아래) */
+.boss-banner {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 22px;
+  padding: 16px 20px;
+  background: var(--bg-2);
+  color: var(--ink);
+  border: 3px solid var(--line);
+  box-shadow: 0 0 0 3px var(--yellow), 6px 6px 0 3px var(--line);
+}
+.boss-banner .boss-avatar { width: 72px; height: 72px; flex: 0 0 auto; }
+.banner-text { flex: 1; min-width: 0; }
+.banner-title { font-family: var(--px); font-size: 20px; font-weight: 700; color: var(--yellow); letter-spacing: 1px; }
+.banner-desc { margin-top: 4px; font-size: 15px; color: var(--ink-dim); }
+.banner-btn { flex: 0 0 auto; font-size: 18px; padding: 10px 18px; }
+.boss-banner.cleared .banner-title { color: #00e436; }
+
+/* 보너스 카드 (포트폴리오 맨 아래) */
+.bonus-card {
+  margin-top: 28px;
+  padding: 18px 20px;
+  border: 3px solid var(--paper-ink);
+}
+.bonus-card.open { background: #fffbe6; box-shadow: 0 0 0 3px var(--yellow), 5px 5px 0 3px var(--paper-ink); }
+.bonus-card.locked {
+  border-style: dashed;
+  border-color: #b9ad8f;
+  color: var(--paper-dim);
+  text-align: center;
+}
+.bonus-card.locked .lock { font-size: 26px; }
+.bonus-card.locked .ph-title { font-size: 20px; }
+.bonus-list { margin: 12px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
+.bonus-foot { margin-top: 14px; font-weight: 700; color: var(--accent-ink); }
+@media (max-width: 560px) {
+  .boss-banner { flex-wrap: wrap; gap: 12px; padding: 14px; }
+  .boss-banner .boss-avatar { width: 56px; height: 56px; }
+  .banner-btn { width: 100%; }
+}
 .edu-head { margin-bottom: 8px; font-size: 16px; }
 .usage {
   list-style: none; margin: 12px 0 0; padding: 0;

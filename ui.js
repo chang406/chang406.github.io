@@ -41,10 +41,11 @@
         // 순서대로만 해금되므로 앞에서부터 이어진 것만 인정
         const ok = [];
         for (const p of PHASES) { if (s.unlocked.includes(p.id)) ok.push(p.id); else break; }
-        return { unlocked: ok };
+        const skipped = Array.isArray(s.skipped) ? s.skipped.filter((id) => ok.includes(id)) : [];
+        return { unlocked: ok, skipped };
       }
     } catch (e) { /* 저장소를 못 쓰면 새로 시작 */ }
-    return { unlocked: [] };
+    return { unlocked: [], skipped: [] };
   }
   function save() {
     try { localStorage.setItem(C.STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 무시 */ }
@@ -52,6 +53,8 @@
   let state = load();
   const current = () => state.unlocked.length;        // 지금 싸우는 라운드 번호(0부터)
   const isDone = () => state.unlocked.length >= N;
+  // 보너스 카드: 5라운드를 모두 직접 깼을 때만 (건너뛰기를 한 번이라도 썼으면 잠김)
+  const bonusOpen = () => isDone() && state.skipped.length === 0;
   const unlock = (i) => { if (!state.unlocked.includes(PHASES[i].id)) state.unlocked.push(PHASES[i].id); save(); };
 
   // ---------- 보스 프로필 카드 ----------
@@ -263,6 +266,18 @@
     img.replaceWith(span);
   }, true);
 
+  // ---------- 보너스 카드 ----------
+  function bonusHtml() {
+    const b = P.bonus;
+    return `<p class="ph-tag">BONUS</p><p class="ph-title">${esc(b.title)}</p>
+      <ol class="bonus-list">${b.items.map((t) => `<li>${fillText(t)}</li>`).join("")}</ol>
+      <p class="bonus-foot">${esc(b.footer)}</p>`;
+  }
+  function openBonus() {
+    if (!P.bonus || !bonusOpen()) return;
+    openModal({ title: "★ 보너스 카드 해금!", body: bonusHtml(), button: "닫기", unlock: true, wide: true });
+  }
+
   // ---------- 진행 ----------
   const timeline = []; // 측정용: 라운드별 플레이 시간
 
@@ -277,20 +292,25 @@
   }
   function afterUnlock(i) {
     if (i + 1 < N) startRound(i + 1);
-    else complete();
+    else complete(true);
   }
   function onUnlocked(i) {
     unlock(i);
     renderPanel(i);
     openRound(i, "unlock", () => afterUnlock(i));
   }
-  function complete() {
+  // fresh: 방금 클리어했을 때 true (새로고침 후 복원할 때는 false)
+  function complete(fresh) {
     renderPanel();
+    const sub = bonusOpen()
+      ? "보너스 카드가 열렸어요"
+      : "건너뛴 라운드가 있어 보너스 카드는 잠겨 있어요. 리셋 후 직접 깨 보세요";
     game.finish(
-      `<b class="big">파헤치기 완료!</b><span>지원자를 끝까지 파헤쳤어요</span><button type="button" class="px-btn primary" id="btn-see-all">포트폴리오 보기</button>`,
+      `<b class="big">파헤치기 완료!</b><span>${sub}</span><button type="button" class="px-btn primary" id="btn-see-all">포트폴리오 보기</button>`,
       () => openFull()
     );
     $("#btn-see-all").addEventListener("click", () => openFull());
+    if (fresh) openBonus();
   }
 
   const game = new window.BossGame($("#game"), $("#game-msg"), C, {
@@ -315,13 +335,14 @@
   $("#btn-skip").addEventListener("click", () => {
     if (isDone() || !modal.hidden) return;
     const i = current();
+    if (!state.skipped.includes(PHASES[i].id)) state.skipped.push(PHASES[i].id);
     game.halt(null);
     onUnlocked(i);
   });
 
   $("#btn-reset").addEventListener("click", () => {
     if (!confirm("처음부터 다시 할까요? 해금한 내용이 모두 잠겨요.")) return;
-    state = { unlocked: [] };
+    state = { unlocked: [], skipped: [] };
     save();
     timeline.length = 0;
     renderPanel();
@@ -335,6 +356,27 @@
   const BTN_TO_GAME = "보스전 도전 ▶";
   const BTN_TO_SUMMARY = "포트폴리오 보기";
 
+  // 보스전 강조 배너 (프로필 아래). 클리어 상태에 따라 문구·버튼이 바뀐다
+  function bossBannerHtml() {
+    let title = `BOSS: ${esc(P.profile.name)} · ${N} ROUNDS`;
+    let text = "보스를 깨며 저를 파헤쳐 보세요. 처치하면 숨겨진 보너스 카드가 열립니다.";
+    let btn = `<button type="button" class="px-btn primary banner-btn" data-go-game>보스전 도전 ▶</button>`;
+    if (bonusOpen()) {
+      title = "CLEARED ✓";
+      text = "보스를 처치했습니다. 숨겨진 보너스 카드가 열렸어요.";
+      btn = `<button type="button" class="px-btn primary banner-btn" data-bonus>보너스 카드 보기</button>`;
+    } else if (isDone()) {
+      title = "CLEARED (건너뛰기 포함)";
+      text = "보너스 카드는 5라운드를 모두 직접 깨야 열립니다.";
+      btn = `<button type="button" class="px-btn primary banner-btn" data-retry>처음부터 도전 ▶</button>`;
+    }
+    return `<section class="boss-banner${bonusOpen() ? " cleared" : ""}" aria-label="보스전">
+        <div class="boss-avatar">${avatarHtml()}</div>
+        <div class="banner-text"><p class="banner-title">${title}</p><p class="banner-desc">${text}</p></div>
+        ${btn}
+      </section>`;
+  }
+
   function renderFull() {
     const pr = P.profile;
     let h = isDone() ? `<p class="full-banner">★ 보스전 클리어 — 끝까지 파헤쳐 주셔서 감사합니다 ★</p>` : "";
@@ -345,9 +387,9 @@
           <p class="sum-role">${esc(pr.role)}</p>
           <p class="sum-sum">${esc(pr.summary)}</p>
           <ul class="sum-contact">${P.contact.map((c) => `<li><span class="k">${esc(c.label)}</span><a href="${esc(c.href)}"${linkAttrs(c.href)}>${esc(c.text)}</a></li>`).join("")}</ul>
-          <p class="sum-cta">보스를 깨며 저를 파헤쳐 보고 싶다면 → <button type="button" class="link-btn" data-go-game>보스전 도전</button></p>
         </div>
       </header>`;
+    h += bossBannerHtml();
     const stackPh = PHASES.find((p) => p.type === "stack");
     h += `<h2 class="sec">TECH STACK</h2>${stackHtml(28)}${linesHtml(stackPh?.lines)}`;
     h += `<h2 class="sec">EDUCATION</h2>${educationHtml()}`;
@@ -362,6 +404,11 @@
         </div>`;
     });
     h += `</div>`;
+    if (P.bonus) {
+      h += bonusOpen()
+        ? `<div class="bonus-card open">${bonusHtml()}</div>`
+        : `<div class="bonus-card locked"><span class="lock" aria-hidden="true">🔒</span><p class="ph-title">???</p><p>보스를 처치하면 열립니다</p></div>`;
+    }
     $("#full-inner").innerHTML = h;
   }
   function openFull() {
@@ -387,6 +434,8 @@
   const fullClick = (target) => {
     if (target.closest("a")) return;
     if (target.closest("[data-go-game]")) return closeFull();
+    if (target.closest("[data-bonus]")) return openBonus();
+    if (target.closest("[data-retry]")) { $("#btn-reset").click(); if (!isDone()) closeFull(); return; }
     const pj = target.closest("[data-project]");
     if (pj) openModal({ title: projectById[pj.dataset.project].title, body: projectHtml(pj.dataset.project), button: "닫기", wide: true });
   };
