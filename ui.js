@@ -1,5 +1,5 @@
 // ============================================================
-//  화면 조립: 보스 프로필, 해금 카드, 이력서 패널, 30초 요약, 저장
+//  화면 조립: 포트폴리오(기본 화면), 보스 프로필, 라운드 보상, 이력서 패널, 저장
 // ============================================================
 (() => {
   const P = window.PORTFOLIO;
@@ -12,17 +12,26 @@
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
   ));
   const linkAttrs = (href) => href.startsWith("mailto:") ? "" : ' target="_blank" rel="noopener"';
-  const iconHtml = (it, size) => it.icon
-    ? `<img class="icon" src="https://cdn.simpleicons.org/${esc(it.icon)}" alt="" width="${size}" height="${size}" data-name="${esc(it.name)}">`
+  const iconSrc = (it) => it.iconUrl || (it.icon ? `https://cdn.simpleicons.org/${it.icon}` : null);
+  const iconHtml = (it, size) => iconSrc(it)
+    ? `<img class="icon" src="${esc(iconSrc(it))}" alt="" width="${size}" height="${size}" data-name="${esc(it.name)}">`
     : `<span class="icon-text" style="--s:${size}px">${esc(it.name.slice(0, 2))}</span>`;
   const HINT = (what) => `<span class="hint"><span class="only-desk"><b>SPACE</b> · 클릭으로 ${what}</span><span class="only-mobile"><b>탭</b>해서 ${what}</span></span>`;
-  // [작성 예정 …] 자리표시는 눈에 띄게
-  const fillText = (s) => esc(s).replace(/\[작성 예정[^\]]*\]/g, (m) => `<span class="todo">${m}</span>`);
+  // [예시], [작성 예정 …] 자리표시는 눈에 띄게 (대괄호는 떼고 노란 칸으로)
+  // 날짜(2026-11-30, 2026.11 등)는 줄 끝에서 나뉘지 않게
+  const fillText = (s) => esc(s)
+    .replace(/\[(예시|작성 예정)[^\]]*\]/g, (m) => `<span class="todo">${m.slice(1, -1)}</span>`)
+    .replace(/\d{4}[.-]\d{1,2}(?:[.-]\d{1,2})?/g, (m) => `<span class="nowrap">${m}</span>`);
+  const projectById = Object.fromEntries((P.projects || []).map((p) => [p.id, p]));
 
   // 보스 그림: CONFIG.BOSS_IMAGE가 있으면 이미지, 없으면 자리표시
   const avatarHtml = () => C.BOSS_IMAGE
     ? `<img class="avatar-img" src="${esc(C.BOSS_IMAGE)}" alt="보스(지원자) 이미지">`
     : `<span class="avatar-ph" aria-hidden="true">BOSS</span>`;
+
+  // 라운드 이름: "TECH STACK", "EDUCATION", "PROJECT 1" …
+  const projectNo = (i) => PHASES.slice(0, i + 1).filter((p) => p.project).length;
+  const roundLabel = (i) => PHASES[i].project ? `${PHASES[i].round} ${projectNo(i)}` : PHASES[i].round;
 
   // ---------- 저장 ----------
   function load() {
@@ -30,9 +39,8 @@
       const s = JSON.parse(localStorage.getItem(C.STORAGE_KEY));
       if (s && Array.isArray(s.unlocked)) {
         // 순서대로만 해금되므로 앞에서부터 이어진 것만 인정
-        const ids = PHASES.map((p) => p.id);
         const ok = [];
-        for (const id of ids) { if (s.unlocked.includes(id)) ok.push(id); else break; }
+        for (const p of PHASES) { if (s.unlocked.includes(p.id)) ok.push(p.id); else break; }
         return { unlocked: ok };
       }
     } catch (e) { /* 저장소를 못 쓰면 새로 시작 */ }
@@ -42,7 +50,7 @@
     try { localStorage.setItem(C.STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 무시 */ }
   }
   let state = load();
-  const current = () => state.unlocked.length;        // 지금 싸우는 페이즈 번호(0부터)
+  const current = () => state.unlocked.length;        // 지금 싸우는 라운드 번호(0부터)
   const isDone = () => state.unlocked.length >= N;
   const unlock = (i) => { if (!state.unlocked.includes(PHASES[i].id)) state.unlocked.push(PHASES[i].id); save(); };
 
@@ -74,40 +82,112 @@
     }, sec * 1000);
   }
 
-  // ---------- 페이즈 카드 (해금 카드 / 이력서 / 요약 공용) ----------
+  // ---------- 섹션 내용 (보상 카드 / 포트폴리오 화면 공용) ----------
+  const linesHtml = (lines) => lines?.length
+    ? `<dl class="lines">${lines.map((l) => `<div><dt>${esc(l.k)}</dt><dd>${fillText(l.v)}${l.note ? `<small class="line-note">${esc(l.note)}</small>` : ""}</dd></div>`).join("")}</dl>` : "";
+
   function stackHtml(size) {
     return `<div class="stack-row">${P.stack.main.map((s) => `<span class="stack-item">${iconHtml(s, size)}<span>${esc(s.name)}</span></span>`).join("")}</div>
-      <p class="learning"><span class="k">Learning</span>${P.stack.learning.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</p>`;
+      <p class="learning"><span class="k">Learning</span>${P.stack.learning.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</p>
+      ${P.stack.usage?.length ? `<ul class="usage">${P.stack.usage.map((u) => `<li><b>${esc(u.k)}</b>: ${fillText(u.v)}</li>`).join("")}</ul>` : ""}`;
   }
-  function phaseBody(i, iconSize) {
+  function educationHtml() {
+    return `<p class="edu-head"><b>${esc(P.campus.title)}</b> <span class="nowrap">${esc(P.campus.period)}</span></p>
+      <ul class="sum-campus">${P.campus.items.map((c) => `<li><b>${esc(c.title)}</b>: ${fillText(c.desc)}</li>`).join("")}</ul>`;
+  }
+  // 섹션형 라운드(TECH STACK / EDUCATION)의 카드 본문
+  function sectionHtml(i, iconSize) {
     const ph = PHASES[i];
-    let h = "";
-    if (ph.type === "stack") h += stackHtml(iconSize);
-    h += `<dl class="lines">${ph.lines.map((l) => `<div><dt>${esc(l.k)}</dt><dd>${fillText(l.v)}</dd></div>`).join("")}</dl>`;
-    return h;
+    if (ph.type === "stack") return stackHtml(iconSize) + linesHtml(ph.lines);
+    if (ph.type === "education") return educationHtml() + linesHtml(ph.lines);
+    return linesHtml(ph.lines);
   }
   function phaseHead(i) {
-    const ph = PHASES[i];
-    return `<p class="ph-tag">PHASE ${i + 1} · ${esc(ph.tag)}</p><p class="ph-title">${esc(ph.title)}</p>`;
+    return `<p class="ph-tag">ROUND ${i + 1} · ${esc(roundLabel(i))}</p><p class="ph-title">${esc(PHASES[i].title)}</p>`;
   }
+
+  // ---------- 프로젝트 상세 ----------
+  function projectHtml(pid) {
+    const pj = projectById[pid];
+    let h = `<p class="ph-tag">PROJECT</p><p class="ph-title">${esc(pj.title)}: ${esc(pj.subtitle)}</p><dl class="lines detail">`;
+    for (const sec of pj.sections) {
+      const body = sec.items
+        ? `<ul>${sec.items.map((t) => `<li>${fillText(t)}</li>`).join("")}</ul>`
+        : fillText(sec.v);
+      const note = sec.note ? `<small class="line-note">${esc(sec.note)}</small>` : "";
+      h += `<div><dt>${esc(sec.k)}</dt><dd>${body}${note}</dd></div>`;
+    }
+    h += "</dl>";
+    if (pj.gallery?.length) {
+      // 이미지 또는 영상(GIF처럼 자동 반복·무음·컨트롤 없음). 둘 다 누르면 크게 보기
+      h += `<div class="gallery">${pj.gallery.map((g) => {
+        const media = g.video
+          ? `<video src="${esc(g.video)}"${g.poster ? ` poster="${esc(g.poster)}"` : ""} autoplay muted loop playsinline preload="metadata" aria-label="${esc(g.alt)}"></video>`
+          : `<img src="${esc(g.src)}" alt="${esc(g.alt)}" loading="lazy">`;
+        const kind = g.video ? "video" : "img";
+        return `
+        <figure>
+          <button type="button" class="zoom" data-zoom="${esc(g.video || g.src)}" data-kind="${kind}" data-poster="${esc(g.poster || "")}" data-alt="${esc(g.alt)}" aria-label="${esc(g.alt)} 크게 보기">
+            ${media}
+          </button>
+          <figcaption>${fillText(g.caption)}</figcaption>
+        </figure>`;
+      }).join("")}</div>`;
+    }
+    if (pj.note) h += `<p class="pj-note">${fillText(pj.note)}</p>`;
+    return h;
+  }
+
+  // ---------- 이미지·영상 크게 보기 ----------
+  const lightbox = document.createElement("div");
+  lightbox.className = "lightbox";
+  lightbox.hidden = true;
+  lightbox.innerHTML = `<img alt=""><video muted loop playsinline></video><p class="lightbox-hint">눌러서 닫기 · Esc</p>`;
+  document.body.appendChild(lightbox);
+  const lbImg = lightbox.querySelector("img");
+  const lbVideo = lightbox.querySelector("video");
+  const openZoom = (src, alt, kind, poster) => {
+    const isVideo = kind === "video";
+    lbImg.hidden = isVideo;
+    lbVideo.hidden = !isVideo;
+    if (isVideo) {
+      lbVideo.poster = poster || "";
+      lbVideo.src = src;
+      lbVideo.setAttribute("aria-label", alt || "");
+      lbVideo.play().catch(() => {});
+    } else {
+      lbImg.src = src;
+      lbImg.alt = alt || "";
+    }
+    lightbox.hidden = false;
+  };
+  const closeZoom = () => {
+    lightbox.hidden = true;
+    lbVideo.pause();
+    lbVideo.removeAttribute("src");
+    lbVideo.load();
+  };
+  lightbox.addEventListener("click", closeZoom);
 
   // ---------- 모달 ----------
   const modal = $("#modal");
   let modalOnClose = null;
-  function openCard(i, kind, onClose) {
-    const last = i === N - 1;
-    $("#modal-title").textContent = kind === "unlock" ? `PHASE ${i + 1} 해금!` : `PHASE ${i + 1}`;
-    $("#modal-body").innerHTML = phaseHead(i) + phaseBody(i, 40);
-    $("#modal-close").textContent = kind === "unlock" ? (last ? "결과 보기 ▶" : "계속 파헤치기 ▶") : "닫기";
-    modal.classList.toggle("unlock", kind === "unlock");
-    modalOnClose = onClose || null;
+  function openModal({ title, body, button, unlock = false, wide = false, onClose = null }) {
+    $("#modal-title").textContent = title;
+    $("#modal-body").innerHTML = body;
+    $("#modal-close").textContent = button;
+    modal.classList.toggle("unlock", unlock);
+    modal.classList.toggle("wide", wide);
+    modalOnClose = onClose;
     modal.hidden = false;
+    modal.querySelector(".window").scrollTop = 0;
     game.setPaused(true);
     $("#modal-close").focus();
   }
   function closeModal() {
     if (modal.hidden) return;
     modal.hidden = true;
+    $("#modal-body").querySelectorAll("video").forEach((v) => v.pause()); // 닫힌 팝업의 영상은 멈춤
     document.activeElement?.blur?.();
     if (fullView.hidden) game.setPaused(false);
     const fn = modalOnClose;
@@ -116,10 +196,33 @@
   }
   $("#modal-close").addEventListener("click", closeModal);
   modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
-  window.addEventListener("keydown", (e) => {
-    if (modal.hidden) return;
-    if (e.key === "Escape") { e.preventDefault(); closeModal(); }
+  $("#modal-body").addEventListener("click", (e) => {
+    const z = e.target.closest("[data-zoom]");
+    if (z) openZoom(z.dataset.zoom, z.dataset.alt, z.dataset.kind, z.dataset.poster);
   });
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!lightbox.hidden) { e.preventDefault(); closeZoom(); return; } // 크게 보기 먼저 닫기
+    if (modal.hidden) return;
+    e.preventDefault();
+    closeModal();
+  });
+
+  // 라운드 보상 / 다시 보기: 프로젝트면 상세 팝업(이미지 포함), 아니면 섹션 카드
+  // kind: "unlock"(라운드 클리어 보상) | "view"(다시 보기)
+  function openRound(i, kind, onClose) {
+    const unlocking = kind === "unlock";
+    const pid = PHASES[i].project;
+    const isProject = pid && projectById[pid];
+    openModal({
+      title: (unlocking ? `ROUND ${i + 1} 해금! — ` : "") + (isProject ? projectById[pid].title : PHASES[i].round),
+      body: isProject ? projectHtml(pid) : phaseHead(i) + sectionHtml(i, 40),
+      button: unlocking ? (i === N - 1 ? "결과 보기 ▶" : "다음 라운드 ▶") : "닫기",
+      unlock: unlocking,
+      wide: !!isProject,
+      onClose: onClose || null,
+    });
+  }
 
   // 버튼을 누른 뒤 포커스를 놓아서 SPACE가 버튼을 다시 누르지 않게
   document.addEventListener("click", (e) => {
@@ -136,7 +239,7 @@
         h += `<button type="button" class="phase-item${i === flashIdx ? " flash" : ""}" data-i="${i}">
           ${phaseHead(i)}<span class="more">자세히 ▸</span></button>`;
       } else {
-        h += `<div class="phase-item locked"><p class="ph-tag">PHASE ${i + 1}</p><p class="ph-title">??? 잠김</p></div>`;
+        h += `<div class="phase-item locked"><p class="ph-tag">ROUND ${i + 1} · ${esc(roundLabel(i))}</p><p class="ph-title">??? 잠김</p></div>`;
       }
     });
     resumeEl.innerHTML = h;
@@ -146,7 +249,7 @@
   }
   resumeEl.addEventListener("click", (e) => {
     const b = e.target.closest(".phase-item[data-i]");
-    if (b) openCard(+b.dataset.i, "view");
+    if (b) openRound(+b.dataset.i, "view");
   });
 
   // 아이콘 로드 실패 → 텍스트 카드
@@ -161,27 +264,37 @@
   }, true);
 
   // ---------- 진행 ----------
-  const timeline = []; // 측정용: 페이즈별 플레이 시간
+  const timeline = []; // 측정용: 라운드별 플레이 시간
 
+  // 라운드 시작: 큰 배너를 띄우고 SPACE·클릭 전까지 공 대기
+  function startRound(i) {
+    const ph = PHASES[i];
+    const banner = `<b class="round-no">ROUND ${i + 1} / ${N}</b>
+      <b class="round-name">${esc(ph.round)}</b>
+      <span class="round-mission">${esc(ph.mission || "")}</span>
+      ${HINT("시작")}`;
+    game.startPhase(i, banner, roundLabel(i));
+  }
   function afterUnlock(i) {
-    if (i + 1 < N) game.startPhase(i + 1);
+    if (i + 1 < N) startRound(i + 1);
     else complete();
   }
   function onUnlocked(i) {
     unlock(i);
     renderPanel(i);
-    openCard(i, "unlock", () => afterUnlock(i));
+    openRound(i, "unlock", () => afterUnlock(i));
   }
   function complete() {
     renderPanel();
     game.finish(
-      `<b class="big">파헤치기 완료!</b><span>지원자의 핵심 ${N}가지를 모두 해금했어요</span><button type="button" class="px-btn primary" id="btn-see-all">30초 요약 보기</button>`,
+      `<b class="big">파헤치기 완료!</b><span>지원자를 끝까지 파헤쳤어요</span><button type="button" class="px-btn primary" id="btn-see-all">포트폴리오 보기</button>`,
       () => openFull()
     );
     $("#btn-see-all").addEventListener("click", () => openFull());
   }
 
   const game = new window.BossGame($("#game"), $("#game-msg"), C, {
+    bossSprite: $("#boss-sprite"),
     inputBlocked: () => !modal.hidden || !fullView.hidden,
     onLives(n) { $("#hud-lives").textContent = "♥".repeat(Math.max(0, n)) + "♡".repeat(Math.max(0, C.LIVES - n)); },
     onBossHit: bossCardHit,
@@ -192,8 +305,8 @@
     },
     onLivesOut() {
       game.halt(
-        `<b class="big">GAME OVER</b><span>해금한 카드는 그대로예요</span>${HINT("이 페이즈 다시")}`,
-        () => game.startPhase(current())
+        `<b class="big">GAME OVER</b><span>해금한 내용은 그대로예요</span>${HINT("이 라운드 다시")}`,
+        () => startRound(current())
       );
     },
   });
@@ -207,21 +320,24 @@
   });
 
   $("#btn-reset").addEventListener("click", () => {
-    if (!confirm("처음부터 다시 할까요? 해금한 카드가 모두 잠겨요.")) return;
+    if (!confirm("처음부터 다시 할까요? 해금한 내용이 모두 잠겨요.")) return;
     state = { unlocked: [] };
     save();
     timeline.length = 0;
-    closeFull();
     renderPanel();
-    game.startPhase(0);
+    startRound(0);
+    if (!fullView.hidden) renderFull();
   });
 
-  // ---------- 30초 요약 보기 ----------
+  // ---------- 포트폴리오 화면 (기본 진입 화면) ----------
   const fullView = $("#full-view");
   const btnFull = $("#btn-full");
+  const BTN_TO_GAME = "보스전 도전 ▶";
+  const BTN_TO_SUMMARY = "포트폴리오 보기";
+
   function renderFull() {
     const pr = P.profile;
-    let h = isDone() ? `<p class="full-banner">★ 파헤치기 완료 — 30초 요약 ★</p>` : "";
+    let h = isDone() ? `<p class="full-banner">★ 보스전 클리어 — 끝까지 파헤쳐 주셔서 감사합니다 ★</p>` : "";
     h += `<header class="sum-head">
         <div class="boss-avatar big">${avatarHtml()}</div>
         <div>
@@ -229,14 +345,23 @@
           <p class="sum-role">${esc(pr.role)}</p>
           <p class="sum-sum">${esc(pr.summary)}</p>
           <ul class="sum-contact">${P.contact.map((c) => `<li><span class="k">${esc(c.label)}</span><a href="${esc(c.href)}"${linkAttrs(c.href)}>${esc(c.text)}</a></li>`).join("")}</ul>
+          <p class="sum-cta">보스를 깨며 저를 파헤쳐 보고 싶다면 → <button type="button" class="link-btn" data-go-game>보스전 도전</button></p>
         </div>
       </header>`;
-    h += `<h2 class="sec">핵심 ${N}가지</h2><div class="sum-phases">`;
-    PHASES.forEach((ph, i) => { h += `<article class="sum-card">${phaseHead(i)}${phaseBody(i, 28)}</article>`; });
+    const stackPh = PHASES.find((p) => p.type === "stack");
+    h += `<h2 class="sec">TECH STACK</h2>${stackHtml(28)}${linesHtml(stackPh?.lines)}`;
+    h += `<h2 class="sec">EDUCATION</h2>${educationHtml()}`;
+    h += `<h2 class="sec">PROJECTS</h2><div class="sum-projects">`;
+    PHASES.forEach((ph) => {
+      if (!ph.project || !projectById[ph.project]) return;
+      const pj = projectById[ph.project];
+      h += `<div class="proj-card" data-project="${esc(pj.id)}" role="button" tabindex="0">
+          <span class="t">${esc(pj.title)}</span><span class="d">${esc(pj.subtitle)}</span>
+          ${linesHtml(ph.lines)}
+          <span class="more">상세 보기 ▸</span>
+        </div>`;
+    });
     h += `</div>`;
-    h += `<h2 class="sec">${esc(P.campus.title)} <small class="nowrap">${esc(P.campus.period)}</small></h2><ul class="sum-campus">`;
-    h += P.campus.items.map((c) => `<li><span class="t">${esc(c.title)}</span><span class="d">${esc(c.desc)}</span></li>`).join("");
-    h += `</ul>`;
     $("#full-inner").innerHTML = h;
   }
   function openFull() {
@@ -244,8 +369,8 @@
     renderFull();
     fullView.hidden = false;
     document.body.classList.add("full-open");
-    btnFull.textContent = "게임으로";
-    btnFull.setAttribute("aria-pressed", "true");
+    btnFull.textContent = BTN_TO_GAME;
+    btnFull.setAttribute("aria-pressed", "false");
     game.setPaused(true);
     window.scrollTo(0, 0);
   }
@@ -253,20 +378,32 @@
     if (fullView.hidden) return;
     fullView.hidden = true;
     document.body.classList.remove("full-open");
-    btnFull.textContent = "30초 요약 보기";
-    btnFull.setAttribute("aria-pressed", "false");
+    btnFull.textContent = BTN_TO_SUMMARY;
+    btnFull.setAttribute("aria-pressed", "true");
     if (modal.hidden) game.setPaused(false);
+    window.scrollTo(0, 0);
   }
   btnFull.addEventListener("click", () => (fullView.hidden ? openFull() : closeFull()));
+  const fullClick = (target) => {
+    if (target.closest("a")) return;
+    if (target.closest("[data-go-game]")) return closeFull();
+    const pj = target.closest("[data-project]");
+    if (pj) openModal({ title: projectById[pj.dataset.project].title, body: projectHtml(pj.dataset.project), button: "닫기", wide: true });
+  };
+  $("#full-inner").addEventListener("click", (e) => fullClick(e.target));
+  $("#full-inner").addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches(".proj-card")) { e.preventDefault(); fullClick(e.target); }
+  });
 
-  // ---------- 시작 ----------
+  // ---------- 시작: 포트폴리오 화면이 기본 ----------
   renderBossCard();
   renderPanel();
-  if (isDone()) { game.startPhase(N - 1); complete(); }
-  else game.startPhase(current());
+  if (isDone()) { game.startPhase(N - 1, null, ""); complete(); }
+  else startRound(current());
+  openFull();
 
   // 측정·테스트용 (주소 뒤에 ?debug 를 붙였을 때만)
   if (new URLSearchParams(location.search).has("debug")) {
-    window.__boss = { game, timeline, state: () => state };
+    window.__boss = { game, timeline, state: () => state, closeFull };
   }
 })();

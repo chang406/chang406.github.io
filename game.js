@@ -7,26 +7,34 @@
   const PADDLE_H = 6, PADDLE_Y = H - 18, BALL = 4;
   const KEY_SPEED = 240;
 
-  // 보스 몸통 (공을 튕겨내기만 한다)
-  const BOSS = { x: 140, y: 56, w: 40, h: 30 };
+  // 보스 몸통 (맞으면 공이 튕기고 HP가 1 깎인다)
+  // 원형 초상화를 쓰므로 정사각형. 방패 격자의 보스 자리(3~5열, 2~4줄) 안에 들어간다.
+  // 기본 30x30, 중심 (160, 71). CONFIG.BOSS_SCALE 배율로 키운다 (생성자에서 정함).
+  const BOSS_BASE = { cx: 160, cy: 71, size: 30 };
+  let BOSS = { x: 145, y: 56, w: 30, h: 30 };
+  const scaleBoss = (k) => {
+    const s = Math.round(BOSS_BASE.size * (k || 1));
+    return { x: BOSS_BASE.cx - s / 2, y: BOSS_BASE.cy - s / 2, w: s, h: s };
+  };
+  const PORTRAIT_FILL = 0.92; // 초상화 원이 이미지 폭에서 차지하는 비율 (가장자리 여백 잘라내기)
 
-  // 방패 블럭 격자: 9칸 x 7줄, 한 칸 20x10. 보스는 가운데(3~5열, 2~4줄)에 있다.
+  // 방패 블럭 격자: 9칸 x 7줄, 한 칸 20x10. 보스는 가운데(3~5열, 1~5줄 근처)에 있다.
   const GRID_X = 70, GRID_Y = 36, CELL_W = 20, CELL_H = 10;
   const SHIELD_COLORS = ["#ff004d", "#ffa300", "#00e436", "#29adff", "#ff77a8"];
   // 페이즈별 방패 모양: "#" = 블럭. 3~5열 2~4줄은 보스 자리라 비워 둔다.
   const LAYOUTS = [
-    [ // 1: 보스 바로 아래 3개 — 쉬움
+    [ // 1: 보스 아래 3개 — 쉬움
+      ".........",
       ".........",
       ".........",
       ".........",
       ".........",
       ".........",
       "...###...",
-      ".........",
     ],
     [ // 2: 위 1개 + 양옆
-      ".........",
       "....#....",
+      ".........",
       ".........",
       "..#...#..",
       ".........",
@@ -43,13 +51,13 @@
       "....#....",
     ],
     [ // 4: 위 둘 + 아래 하나
-      ".........",
       "...#.#...",
       ".........",
       ".........",
       ".........",
-      "....#....",
       ".........",
+      ".........",
+      "....#....",
     ],
     [ // 5: 마지막 — 양옆 엇갈림
       ".........",
@@ -97,13 +105,42 @@
       this.imgBoss = loadImg(config.BOSS_IMAGE);
       this.imgHit = loadImg(config.BOSS_HIT_IMAGE);
       this.paddle = { x: (W - config.PADDLE_WIDTH) / 2, w: config.PADDLE_WIDTH };
+      BOSS = scaleBoss(config.BOSS_SCALE);
+      this.setupSprite(hooks.bossSprite, config.BOSS_IMAGE);
       this.bindInput();
       this.last = performance.now();
       requestAnimationFrame((t) => this.loop(t));
     }
 
+    // ---------- 보스 이미지 (캔버스 위에 겹친 <img>) ----------
+    // 저해상도 캔버스에 그리면 뭉개지므로, 같은 위치·크기에 HTML 이미지를 겹쳐 선명하게 보여준다.
+    // 위치·크기는 캔버스 좌표의 비율(%)로 잡아서 캔버스 크기가 바뀌어도 자동으로 맞는다.
+    // 충돌 판정은 그대로 BOSS 영역으로 한다.
+    setupSprite(el, src) {
+      this.sprite = null;
+      if (!el || !src) return;
+      const img = el.querySelector("img");
+      el.style.left = (BOSS.x / W) * 100 + "%";
+      el.style.top = (BOSS.y / H) * 100 + "%";
+      el.style.width = (BOSS.w / W) * 100 + "%";
+      el.style.height = (BOSS.h / H) * 100 + "%";
+      img.onerror = () => { el.hidden = true; this.sprite = null; }; // 실패하면 캔버스 자리표시로
+      img.src = src;
+      el.hidden = false;
+      this.sprite = el;
+    }
+
+    syncSprite() {
+      const el = this.sprite;
+      if (!el) return;
+      el.classList.toggle("hit", this.bossHit > 0);
+      el.classList.toggle("done", this.mode === "done");
+    }
+
     // ---------- 페이즈 ----------
-    startPhase(i) {
+    // banner: 라운드 시작 안내 (공은 SPACE·클릭 전까지 대기), label: 게임판 상단 HP 옆 섹션 이름
+    startPhase(i, banner, label) {
+      this.label = label || "";
       this.phase = i;
       this.bricks = [];
       LAYOUTS[i].forEach((row, r) => {
@@ -113,6 +150,9 @@
         });
       });
       this.brickTotal = this.bricks.length;
+      this.hpMax = this.cfg.PHASE_HP;
+      this.hp = this.hpMax;
+      this.bodyCool = 0;
       this.color = SHIELD_COLORS[i % SHIELD_COLORS.length];
       this.lives = this.cfg.LIVES;
       this.speedMult = 1;
@@ -120,14 +160,15 @@
       this.particles = [];
       this.onContinue = null;
       this.hooks.onLives?.(this.lives);
-      this.resetBall();
+      this.resetBall(banner);
     }
 
-    resetBall() {
+    resetBall(banner) {
       this.mode = "ready";
       this.ball = { x: 0, y: 0, vx: 0, vy: 0 };
       this.stickBall();
-      this.showMsg('<span class="only-desk"><b>SPACE</b> · 클릭으로 발사</span><span class="only-mobile"><b>탭</b>해서 발사</span>');
+      if (banner) this.showMsg(banner, "banner");
+      else this.showMsg('<span class="only-desk"><b>SPACE</b> · 클릭으로 발사</span><span class="only-mobile"><b>탭</b>해서 발사</span>');
     }
 
     stickBall() {
@@ -183,7 +224,11 @@
       }
     }
 
-    showMsg(html) { this.msgEl.innerHTML = html; this.msgEl.hidden = false; }
+    showMsg(html, cls) {
+      this.msgEl.className = "game-msg" + (cls ? " " + cls : "");
+      this.msgEl.innerHTML = html;
+      this.msgEl.hidden = false;
+    }
     hideMsg() { this.msgEl.hidden = true; }
 
     // ---------- 입력 ----------
@@ -202,7 +247,7 @@
         this.action();
       });
 
-      // 팝업·요약 화면이 없으면 SPACE와 방향키는 항상 게임 입력 (포커스와 무관)
+      // 팝업·포트폴리오 화면이 없으면 SPACE와 방향키는 항상 게임 입력 (포커스와 무관)
       const blocked = () => this.paused || this.hooks.inputBlocked?.();
       window.addEventListener("keydown", (e) => {
         const isLeft = e.key === "ArrowLeft", isRight = e.key === "ArrowRight", isSpace = e.code === "Space";
@@ -237,6 +282,7 @@
       this.shake = Math.max(0, this.shake - dt);
       this.flash = Math.max(0, this.flash - dt);
       this.bossHit = Math.max(0, this.bossHit - dt);
+      this.bodyCool = Math.max(0, (this.bodyCool || 0) - dt);
 
       if (this.mode === "ready") { this.stickBall(); return; }
       if (this.mode !== "play") return;
@@ -292,17 +338,25 @@
       return null;
     }
 
+    // 블럭 1개 = HP 1, 몸통 타격 1번 = HP 1 (한 번 닿을 때 여러 번 깎이지 않게 짧은 쿨타임)
     onHit(target) {
-      if (target === "boss") { this.bossHit = Math.max(this.bossHit, 0.06); return; }
-      const k = target;
-      k.alive = false;
-      this.burst(k.x + CELL_W / 2, k.y + CELL_H / 2, this.color, 8, 90);
+      if (target === "boss") {
+        if (this.bodyCool > 0) return;
+        this.bodyCool = 0.15;
+        this.burst(this.ball.x + BALL / 2, this.ball.y + BALL / 2, "#fff1e8", 6, 70);
+      } else {
+        target.alive = false;
+        this.burst(target.x + CELL_W / 2, target.y + CELL_H / 2, this.color, 8, 90);
+      }
+      this.damage();
+    }
+
+    damage() {
+      this.hp = Math.max(0, this.hp - 1);
       this.bossHit = this.cfg.HIT_FLASH_SEC;
       this.hooks.onBossHit?.(this.cfg.HIT_FLASH_SEC);
       this.shake = 0.12; this.shakePower = 1.5;
-      const left = this.bricks.filter((x) => x.alive).length;
-      this.hooks.onBrick?.(left, this.brickTotal);
-      if (left === 0) this.phaseBreak();
+      if (this.hp === 0) this.phaseBreak();
     }
 
     phaseBreak() {
@@ -310,6 +364,8 @@
       this.ball = null;
       this.hideMsg();
       const cx = BOSS.x + BOSS.w / 2, cy = BOSS.y + BOSS.h / 2;
+      // 남은 방패 블럭도 함께 터진다
+      for (const k of this.bricks) if (k.alive) { k.alive = false; this.burst(k.x + CELL_W / 2, k.y + CELL_H / 2, this.color, 6, 120); }
       this.burst(cx, cy, this.color, 40, 220);
       this.burst(cx, cy, "#fff1e8", 20, 160);
       this.shake = 0.5; this.shakePower = 4;
@@ -341,7 +397,7 @@
       for (let y = 0; y < H; y += 4) c.fillRect(0, y, W, 1);
 
       this.drawHp(c);
-      this.drawBoss(c);
+      if (this.sprite) this.syncSprite(); else this.drawBoss(c);
 
       for (const k of this.bricks) {
         if (!k.alive) continue;
@@ -379,24 +435,30 @@
     drawHp(c) {
       const n = this.phaseCount, segW = 30, gap = 3;
       const total = n * segW + (n - 1) * gap;
-      const x0 = Math.round((W - total) / 2) + 10, y0 = 10;
+      const x0 = 30, y0 = 10;
       c.fillStyle = "#fff1e8";
       c.font = "bold 10px Galmuri11, monospace";
       c.textBaseline = "middle";
       c.textAlign = "right";
       c.fillText("HP", x0 - 6, y0 + 3);
       const cur = this.mode === "done" ? n : this.phase;
-      const left = this.bricks.filter((k) => k.alive).length;
       for (let i = 0; i < n; i++) {
         const x = x0 + i * (segW + gap);
         c.fillStyle = "#2c2648";
         c.fillRect(x, y0, segW, 6);
-        // 앞 페이즈는 이미 깎임, 뒤 페이즈는 가득, 현재 페이즈는 남은 블럭 비율
-        const ratio = i < cur ? 0 : i > cur ? 1 : (this.brickTotal ? left / this.brickTotal : 0);
+        // 앞 페이즈는 이미 깎임, 뒤 페이즈는 가득, 현재 페이즈는 남은 HP 비율
+        const ratio = i < cur ? 0 : i > cur ? 1 : (this.hpMax ? this.hp / this.hpMax : 0);
         if (ratio > 0) {
           c.fillStyle = i === cur ? "#ff004d" : "#b0002f";
           c.fillRect(x, y0, Math.ceil(segW * ratio), 6);
         }
+      }
+      // 현재 섹션 이름
+      if (this.label) {
+        c.fillStyle = "#ffec27";
+        c.font = "bold 9px Galmuri11, monospace";
+        c.textAlign = "left";
+        c.fillText(this.label, x0 + total + 8, y0 + 3);
       }
     }
 
@@ -409,10 +471,15 @@
       c.save();
       if (this.mode === "done") c.globalAlpha = 0.35;
       if (img) {
-        const s = Math.min(w / img.naturalWidth, h / img.naturalHeight);
-        const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
-        c.drawImage(img, Math.round(x + (w - dw) / 2), Math.round(y + (h - dh) / 2), Math.round(dw), Math.round(dh));
-        if (hit && !ready(this.imgHit)) { c.fillStyle = "rgba(255,255,255,0.6)"; c.fillRect(x, y, w, h); }
+        // 원형 초상화: 원으로 잘라 그리고, 피격 중엔 빨갛게 번쩍 (피격 이미지가 따로 있으면 그것을 씀)
+        const cx = x + w / 2, cy = y + h / 2, r = w / 2;
+        const size = w / PORTRAIT_FILL;
+        c.beginPath();
+        c.arc(cx, cy, r, 0, Math.PI * 2);
+        c.clip();
+        c.imageSmoothingQuality = "high";
+        c.drawImage(img, cx - size / 2, cy - size / 2, size, size);
+        if (hit && !ready(this.imgHit)) { c.fillStyle = "rgba(255,0,77,0.55)"; c.fillRect(x, y, w, h); }
       } else {
         // 자리표시: 네모 + BOSS
         c.fillStyle = hit ? "#fff1e8" : "#3a3357";

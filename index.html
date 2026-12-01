@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>이은창 포트폴리오 | 지원자 파헤치기</title>
-  <meta name="description" content="이은창 — AI Agent · Applied AI Engineer. 보스전 블럭 깨기로 지원자의 핵심 경험을 하나씩 해금하는 포트폴리오">
+  <meta name="description" content="이은창 — AI Agent · Applied AI Engineer 지망. NVIDIA AI Campus 교육생 · RAG·에이전트 구현과 실패 원인 분석을 공부하는 중">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -12,12 +12,12 @@
   <header class="topbar">
     <div class="brand">지원자<span>파헤치기</span></div>
     <div class="hud" aria-live="polite">
-      <span class="hud-item">PHASE <span id="hud-phase">1/5</span></span>
+      <span class="hud-item">ROUND <span id="hud-phase">1/5</span></span>
       <span class="hud-item lives" id="hud-lives" aria-label="남은 목숨"></span>
     </div>
     <div class="actions">
-      <button type="button" class="px-btn" id="btn-skip">이번 페이즈 건너뛰기</button>
-      <button type="button" class="px-btn primary" id="btn-full" aria-pressed="false">30초 요약 보기</button>
+      <button type="button" class="px-btn" id="btn-skip">이번 라운드 건너뛰기</button>
+      <button type="button" class="px-btn primary" id="btn-full" aria-pressed="false">보스전 도전 ▶</button>
       <button type="button" class="px-btn ghost" id="btn-reset" title="처음부터 다시">리셋</button>
     </div>
   </header>
@@ -29,6 +29,7 @@
 
       <div class="screen">
         <canvas id="game" aria-label="보스전 블럭 깨기 화면. 마우스, 방향키, 터치로 패들을 움직입니다."></canvas>
+        <div id="boss-sprite" class="boss-sprite" hidden aria-hidden="true"><img alt=""></div>
         <div id="game-msg" class="game-msg" hidden></div>
       </div>
       <p class="controls"><span class="only-desk">조작: 마우스 · ←→ / 발사: SPACE · 클릭</span><span class="only-mobile">드래그 · 탭</span></p>
@@ -44,8 +45,8 @@
     </details>
   </main>
 
-  <!-- 30초 요약 보기: 게임 없이 모든 정보 -->
-  <section id="full-view" class="full-view" hidden aria-label="30초 요약">
+  <!-- 포트폴리오 보기: 게임 없이 모든 정보 -->
+  <section id="full-view" class="full-view" hidden aria-label="포트폴리오">
     <div class="full-inner" id="full-inner"></div>
   </section>
 
