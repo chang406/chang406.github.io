@@ -418,7 +418,10 @@ body.full-open .stage { display: none; }
 .bonus-card.locked .lock { font-size: 26px; }
 .bonus-card.locked .ph-title { font-size: 20px; }
 .bonus-list { margin: 12px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
-.bonus-foot { margin-top: 14px; font-weight: 700; color: var(--accent-ink); }
+.bonus-list { gap: 14px; }
+.bonus-h { font-weight: 700; font-size: 16px; color: var(--paper-ink); }
+.bonus-body { margin-top: 2px; font-size: 15px; line-height: 1.7; }
+.bonus-foot { margin-top: 16px; font-size: 14px; font-style: italic; color: var(--paper-dim); }
 @media (max-width: 560px) {
   .boss-banner { flex-wrap: wrap; gap: 12px; padding: 14px; }
   .boss-banner .boss-avatar { width: 56px; height: 56px; }

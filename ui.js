@@ -270,7 +270,7 @@
   function bonusHtml() {
     const b = P.bonus;
     return `<p class="ph-tag">BONUS</p><p class="ph-title">${esc(b.title)}</p>
-      <ol class="bonus-list">${b.items.map((t) => `<li>${fillText(t)}</li>`).join("")}</ol>
+      <ol class="bonus-list">${b.items.map((t) => typeof t === "string" ? `<li>${fillText(t)}</li>` : `<li><p class="bonus-h">${esc(t.h)}</p><p class="bonus-body">${fillText(t.body)}</p></li>`).join("")}</ol>
       <p class="bonus-foot">${esc(b.footer)}</p>`;
   }
   function openBonus() {
